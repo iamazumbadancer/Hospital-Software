@@ -1,25 +1,43 @@
--- Flyway migration: add isDeleted boolean columns to tables and set defaults
--- This migration:
--- 1) Adds an `isDeleted` TINYINT(1) column with default 0 if it does not already exist (MySQL-compatible approach)
--- 2) Sets NULL values to 0
--- 3) Makes the column NOT NULL with DEFAULT 0
-
-SET @OLD_SQL_MODE=@@SQL_MODE;
-SET SQL_MODE='ALLOW_INVALID_DATES';
-
--- Helper pattern: for MySQL versions that don't support ALTER ... ADD COLUMN IF NOT EXISTS,
--- check information_schema and conditionally execute ALTER via prepared statements.
-
--- patients
-SET @cnt = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='patients' AND COLUMN_NAME='isDeleted');
-SET @sql = IF(@cnt=0, 'ALTER TABLE patients ADD COLUMN isDeleted TINYINT(1) DEFAULT 0', 'SELECT 0');
-PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET SQL_SAFE_UPDATES = 0;
 UPDATE patients SET isDeleted = 0 WHERE isDeleted IS NULL;
-SET @sql = 'ALTER TABLE patients MODIFY isDeleted TINYINT(1) NOT NULL DEFAULT 0'; PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
--- patient_appointments
-SET @cnt = (SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='patient_appointments' AND COLUMN_NAME='isDeleted');
-SET @sql = IF(@cnt=0, 'ALTER TABLE patient_appointments ADD COLUMN isDeleted TINYINT(1) DEFAULT 0', 'SELECT 0');
-PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 UPDATE patient_appointments SET isDeleted = 0 WHERE isDeleted IS NULL;
-SET @sql = 'ALTER TABLE patient_appointments MODIFY isDeleted TINYINT(1) NOT NULL DEFAULT 0'; PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+UPDATE indoor_admissions SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE treatment_given SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE operation_notes SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE billing_catalog_items SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE investigationdones SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE treatmentatdischarges SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE allergys SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE diagnosisentitys SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE treatmentplans SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE conditionatdischarges SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE physicalexaminationfindings SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE presentingsymptoms SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE familyhistoryevents SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE prescribedmedications SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE medicalhistoryevents SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE recommendedinvestigations SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE diagnosisonadmissions SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE provisionaldiagnosiss SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE initialvitals SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE followupinstructions SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE chiefcomplaints SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE currentmedications SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE lifestyleadvices SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE dateofdischarges SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE conditionatadmissions SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE admissionnotes SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE expectedlengthofstays SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE doctorsnotes SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE reasonforadmissions SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE durationofsymptoms SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE admissionstatusentitys SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE typeofdischarges SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE consentformstatuss SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE previousmedicalhistorys SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE surgicalhistoryevents SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE insuranceproviders SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE doctors SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE inventory_items_new SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE bills SET isDeleted = 0 WHERE isDeleted IS NULL;
+UPDATE empanelled_service_providers SET isDeleted = 0 WHERE isDeleted IS NULL;

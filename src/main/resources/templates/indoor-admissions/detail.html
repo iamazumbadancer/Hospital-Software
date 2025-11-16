@@ -89,10 +89,16 @@
             <form id="admissionDetailsForm">
                 <div class="row g-4">
                     <div class="col-md-6">
+                        <label for="admissionDateInput" class="form-label">Admission Date</label>
+                        <input id="admissionDateInput" name="dateOfAdmission" type="date" class="form-control mb-3" />
+
                         <label for="conditionAtAdmissionSelect" class="form-label">Condition at Admission</label>
                         <select id="conditionAtAdmissionSelect" name="conditionAtAdmissions" multiple="multiple"></select>
                     </div>
                     <div class="col-md-6">
+                        <label for="dischargeDateInput" class="form-label">Date of Discharge</label>
+                        <input id="dischargeDateInput" name="dateOfDischarge" type="date" class="form-control mb-3" />
+
                         <label for="conditionAtDischargeSelect" class="form-label">Condition at Discharge</label>
                         <select id="conditionAtDischargeSelect" name="conditionAtDischarges" multiple="multiple"></select>
                     </div>
@@ -197,6 +203,12 @@
             dischargeLink.href = `/api/indoor-admissions/${admission.id}/discharge-card`;
             dischargeLink.classList.remove('d-none');
         }
+
+        // populate date inputs if present
+        const admInput = document.getElementById('admissionDateInput');
+        const disInput = document.getElementById('dischargeDateInput');
+        if (admInput) admInput.value = admission.dateOfAdmission || '';
+        if (disInput) disInput.value = admission.dateOfDischarge || '';
     };
 
     const selectConfigs = [
@@ -235,6 +247,13 @@
         } else {
             $select.append(new Option(text, val, !!selected, !!selected));
         }
+    }
+
+    // helper to capitalize only the first letter and lowercase the rest
+    function capitalizeFirstOnly(s) {
+        if (!s || !s.trim()) return s;
+        s = s.trim();
+        return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
     }
 
     function initSelect($el, entity, selectedItems) {
@@ -282,16 +301,35 @@
         // Tag create flow
         $el.on('select2:select', e => {
             if (e.params.data.newOption) {
+                // capture raw value that Select2 temporarily inserted and normalize text
+                const rawValue = String(e.params.data.id || e.params.data.text || '').trim();
+                const newTagText = capitalizeFirstOnly(String(e.params.data.text || ''));
+
                 $.ajax({
                     url: `/api/${entity}`,
                     method: 'POST',
                     contentType: 'application/json',
-                    data: JSON.stringify({ text: e.params.data.text }),
+                    data: JSON.stringify({ text: newTagText }),
                     success: created => {
-                        let currentVals = ($el.val() || []).map(String)
-                            .filter(v => v !== String(e.params.data.id) && v !== String(created.text));
+                        let currentVals = ($el.val() || []).map(String);
+
+                        // filter out the temporary raw entry and any case-insensitive duplicates of created.text
+                        currentVals = currentVals.filter(function(v) {
+                            if (!v) return false;
+                            const vs = String(v);
+                            if (vs === rawValue) return false;
+                            if (vs.toLowerCase() === String(created.text).toLowerCase()) return false;
+                            if (vs === String(created.id)) return false;
+                            return true;
+                        });
+
+                        // remove any leftover <option> whose value equals the raw text
+                        try { $el.find('option').filter(function() { return String($(this).attr('value')) === rawValue; }).remove(); } catch (ex) { /* ignore */ }
+
+                        // add the created id and ensure option exists
                         currentVals.push(String(created.id));
                         ensureOption($el, created.id, created.text, true);
+
                         $el.val(Array.from(new Set(currentVals))).trigger('change');
                     },
                     error: xhr => alert('Failed to create: ' + (xhr.responseJSON?.message || xhr.statusText))
@@ -411,6 +449,11 @@
             const values = $(`#${id}`).val();
             payload[requestKey] = values ? values.map(v => Number(v)) : [];
         });
+        // include date fields if present
+        const adm = document.getElementById('admissionDateInput');
+        const dis = document.getElementById('dischargeDateInput');
+        if (adm) payload.dateOfAdmission = adm.value || null;
+        if (dis) payload.dateOfDischarge = dis.value || null;
         return payload;
     };
 

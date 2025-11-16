@@ -184,10 +184,21 @@ public class PatientAppointmentController {
 
                 PdfPCell right = new PdfPCell();
                 right.setBorder(Rectangle.NO_BORDER);
-                right.setHorizontalAlignment(PdfPCell.ALIGN_RIGHT);
+                // center contents so the Date paragraph is centered above the QR code
+                right.setHorizontalAlignment(PdfPCell.ALIGN_CENTER);
                 right.setVerticalAlignment(PdfPCell.ALIGN_MIDDLE);
                 if (qrCode != null) {
                     qrCode.scaleAbsolute(90, 90);
+                    try {
+                        java.time.format.DateTimeFormatter df = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+                        String today = java.time.LocalDate.now().format(df);
+                        Paragraph datePara = new Paragraph();
+                        datePara.add(new com.lowagie.text.Chunk("Date ", FontFactory.getFont("Verdana", 12, Font.BOLD, new Color(40,40,40))));
+                        datePara.add(new com.lowagie.text.Chunk(today, textFont));
+                        datePara.setAlignment(com.lowagie.text.Element.ALIGN_CENTER);
+                        right.addElement(datePara);
+                    } catch (Exception ex) { /* ignore */ }
+                    qrCode.setAlignment(Image.ALIGN_CENTER);
                     right.addElement(qrCode);
                 }
 
@@ -199,7 +210,16 @@ public class PatientAppointmentController {
                 // no patient - just show QR if present
                 if (qrCode != null) {
                     qrCode.scaleAbsolute(90, 90);
-                    qrCode.setAlignment(Image.ALIGN_RIGHT);
+                    qrCode.setAlignment(Image.ALIGN_CENTER);
+                    try {
+                        java.time.format.DateTimeFormatter df = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+                        String today = java.time.LocalDate.now().format(df);
+                        Paragraph datePara = new Paragraph();
+                        datePara.add(new com.lowagie.text.Chunk("Date ", FontFactory.getFont("Verdana", 12, Font.BOLD, new Color(40,40,40))));
+                        datePara.add(new com.lowagie.text.Chunk(today, textFont));
+                        datePara.setAlignment(com.lowagie.text.Element.ALIGN_CENTER);
+                        doc.add(datePara);
+                    } catch (Exception ex) { /* ignore */ }
                     doc.add(qrCode);
                 }
             }
@@ -223,6 +243,12 @@ public class PatientAppointmentController {
             addSection(doc, "Follow-up Instructions", appt.getFollowUpInstructions(), FollowUpInstruction::getText, sectionFont, textFont);
             addSection(doc, "Advice", appt.getLifestyleAdvices(), LifestyleAdvice::getText, sectionFont, textFont);
             // Doctor's Notes hidden from PDF per request
+
+            // Footer: doctor name on bottom-right in bold
+            Paragraph footer = new Paragraph("Dr Hemant Joshi", FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, Color.BLACK));
+            footer.setAlignment(com.lowagie.text.Element.ALIGN_RIGHT);
+            doc.add(Chunk.NEWLINE);
+            doc.add(footer);
 
             doc.close();
 
@@ -279,6 +305,7 @@ public class PatientAppointmentController {
                 try { reader.close(); } catch (Exception e) { /* ignore */ }
             }
 
+            // Footer: doctor name on bottom-right in bold for single-page case was added earlier before close.
             // write final bytes to response
             out.write(finalBaos.toByteArray());
             out.flush();

@@ -101,7 +101,8 @@ public class BillController {
             if (qrCode != null) {
                 qrCode.scaleAbsolute(90, 90);
                 // do not add here; we'll add it later next to bill details so it appears lower on the page
-                qrCode.setAlignment(Image.ALIGN_RIGHT);
+                // center the image so when added inside a centered cell it aligns to the cell center
+                qrCode.setAlignment(Image.ALIGN_CENTER);
             }
 
             document.add(new Paragraph("Hospital Invoice", titleFont));
@@ -141,14 +142,28 @@ public class BillController {
                 patientInfoCell.addElement(new Paragraph("N/A", bodyFont));
             }
 
-            // QR cell (inner right)
+            // QR cell (inner right) — center contents so date label centers over QR
             PdfPCell qrCell = new PdfPCell();
             qrCell.setBorder(PdfPCell.NO_BORDER);
-            qrCell.setHorizontalAlignment(PdfPCell.ALIGN_RIGHT);
+            qrCell.setVerticalAlignment(PdfPCell.ALIGN_MIDDLE);
+            qrCell.setHorizontalAlignment(PdfPCell.ALIGN_CENTER);
             if (qrCode != null) {
                 // ensure consistent size & right alignment
                 qrCode.scaleAbsolute(90, 90);
-                qrCode.setAlignment(Image.ALIGN_RIGHT);
+                qrCode.setAlignment(Image.ALIGN_CENTER);
+                // print today's date centered above the QR code
+                try {
+                    java.time.format.DateTimeFormatter df = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+                    String today = java.time.LocalDate.now().format(df);
+                    // create a centered paragraph with bold label "Date" on the left and the date value on the right
+                    Paragraph datePara = new Paragraph();
+                    datePara.add(new com.lowagie.text.Chunk("Date ", FontFactory.getFont(FontFactory.HELVETICA_BOLD, 11, Color.BLACK)));
+                    datePara.add(new com.lowagie.text.Chunk(today, bodyFont));
+                    datePara.setAlignment(com.lowagie.text.Element.ALIGN_CENTER);
+                    qrCell.addElement(datePara);
+                } catch (Exception ex) {
+                    // ignore formatting errors and continue to add QR
+                }
                 qrCell.addElement(qrCode);
             }
 
@@ -206,6 +221,11 @@ public class BillController {
             document.add(new Paragraph("Net Total: " + formatMoney(net), bodyFont));
             document.add(new Paragraph("Paid: " + formatMoney(paid), bodyFont));
             document.add(new Paragraph("Balance Due: " + formatMoney(balance), bodyFont));
+            document.add(Chunk.NEWLINE);
+            // Footer: doctor name on bottom-right in bold
+            Paragraph footer = new Paragraph("Dr Hemant Joshi", FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, Color.BLACK));
+            footer.setAlignment(com.lowagie.text.Element.ALIGN_RIGHT);
+            document.add(footer);
 
             document.close();
         } catch (IOException | DocumentException ex) {

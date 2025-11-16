@@ -122,6 +122,14 @@ public class IndoorAdmissionService {
         IndoorAdmission admission = indoorAdmissionRepository.findById(id)
             .orElseThrow(() -> new IllegalArgumentException("Indoor admission not found: " + id));
 
+        // Update admission/discharge dates if provided
+        if (request.getDateOfAdmission() != null) {
+            admission.setDateOfAdmission(request.getDateOfAdmission());
+        }
+        if (request.getDateOfDischarge() != null) {
+            admission.setDateOfDischarge(request.getDateOfDischarge());
+        }
+
         admission.setConditionAtAdmissions(loadEntities(request.getConditionAtAdmissionIds(), conditionAtAdmissionRepository));
         admission.setConditionAtDischarges(loadEntities(request.getConditionAtDischargeIds(), conditionAtDischargeRepository));
         admission.setTreatmentGivens(loadEntities(request.getTreatmentGivenIds(), treatmentGivenRepository));

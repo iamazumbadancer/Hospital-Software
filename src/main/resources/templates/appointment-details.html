@@ -112,6 +112,13 @@ document.addEventListener('pointerdown', stopSelect2ActionPointerEvents, true);
 document.addEventListener('mousedown', stopSelect2ActionPointerEvents, true);
 document.addEventListener('touchstart', stopSelect2ActionPointerEvents, true);
 
+// helper to capitalize only the first letter and lowercase the rest (shared)
+function capitalizeFirstOnly(s) {
+    if (!s || !s.trim()) return s;
+    s = s.trim();
+    return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+}
+
 const m2mFields = [
     { id: 'presentingSymptoms', entity: 'presentingsymptom' },
     { id: 'medicalHistoryEvents', entity: 'medicalhistoryevent' },
@@ -267,18 +274,39 @@ function select2AjaxWithCreate($el, entity, selected) {
     // handle create tag
     $el.on('select2:select', function (e) {
         if (e.params.data.newOption) {
+            // capture raw value (what Select2 put into the selection) and normalized text
+            const rawValue = String(e.params.data.id || e.params.data.text || '').trim();
+            const newTagText = capitalizeFirstOnly(String(e.params.data.text || ''));
+
             $.ajax({
                 url: `/api/${entity}`,
                 method: 'POST',
                 contentType: 'application/json',
-                data: JSON.stringify({ text: e.params.data.text }),
+                data: JSON.stringify({ text: newTagText }),
                 success: function (created) {
                     let currentVals = ($el.val() || []).map(String);
-                    // remove any temporary text entries or existing created id
-                    currentVals = currentVals.filter(v => v !== String(created.text) && v !== String(created.id));
+
+                    // remove any temporary entries produced by Select2 (the raw text value)
+                    // and any entries that match the created text ignoring case.
+                    currentVals = currentVals.filter(function(v) {
+                        if (!v) return false;
+                        const vs = String(v);
+                        // remove rawValue (exact) e.g. 'aspirin'
+                        if (vs === rawValue) return false;
+                        // remove any entry whose text equals the created.text (case-insensitive)
+                        if (String(vs).toLowerCase() === String(created.text).toLowerCase()) return false;
+                        // also remove any accidental duplicate that equals created.id (we'll re-add it)
+                        if (vs === String(created.id)) return false;
+                        return true;
+                    });
+
+                    // remove any leftover <option> elements that use the raw text as value
+                    try { $el.find('option').filter(function() { return String($(this).attr('value')) === rawValue; }).remove(); } catch (e) { /* ignore */ }
+
+                    // now add the created id
                     currentVals.push(String(created.id));
 
-                    // ensure option exists (no duplicates)
+                    // ensure option exists (no duplicates) with the normalized label
                     ensureOption($el, created.id, created.text, true);
 
                     // dedupe selected values and apply
@@ -291,6 +319,13 @@ function select2AjaxWithCreate($el, entity, selected) {
             });
         }
     });
+
+    // helper to capitalize only the first letter and lowercase the rest
+    function capitalizeFirstOnly(s) {
+        if (!s || !s.trim()) return s;
+        s = s.trim();
+        return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+    }
 
     // when dropdown opens, stamp buttons (defensive) and prevent mousedown selection
     $el.on('select2:open', function() {
@@ -338,11 +373,12 @@ $(document).ready(function() {
 
     // SAVE EDIT — update option, dropdown results, AND selected tags so UI reflects new text
     $('#saveLookupBtn').off('click').on('click', function() {
-        const $modal = $('#lookupEditModal');
-        const entity = $modal.data('entity');
-        const field = $modal.data('field');
-        const id = $modal.data('id');
-        const newText = $('#lookupEditInput').val();
+            const $modal = $('#lookupEditModal');
+            const entity = $modal.data('entity');
+            const field = $modal.data('field');
+            const id = $modal.data('id');
+            const rawText = $('#lookupEditInput').val();
+            const newText = capitalizeFirstOnly(String(rawText || ''));
 
         if (!entity || !field || !id) {
             alert('Missing context for edit.');

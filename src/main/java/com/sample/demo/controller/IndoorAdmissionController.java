@@ -9,12 +9,12 @@ import com.lowagie.text.Image;
 import com.lowagie.text.ListItem;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
-import com.lowagie.text.Phrase;
+// Phrase import removed - no longer used after layout changes
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 // PdfWriter used fully-qualified in two-pass flow; keep import commented to avoid unused-import warnings
 // import com.lowagie.text.pdf.PdfWriter;
-import com.lowagie.text.pdf.draw.LineSeparator;
+// LineSeparator import removed - not used after layout changes
 import com.sample.demo.dto.IndoorAdmissionCreateRequest;
 import com.sample.demo.dto.IndoorAdmissionDetailsRequest;
 import com.sample.demo.dto.IndoorAdmissionDto;
@@ -122,11 +122,11 @@ public class IndoorAdmissionController {
             com.lowagie.text.pdf.PdfWriter.getInstance(doc, baos);
             doc.open();
 
-            // Keep header font as-is, but use Verdana for section/label/value fonts
-            Font titleFont = FontFactory.getFont(FontFactory.HELVETICA, 18, Font.BOLD, new Color(0, 102, 204));
-            Font sectionFont = FontFactory.getFont("Verdana", 15, Font.BOLD, new Color(40, 40, 40));
-            Font labelFont = FontFactory.getFont("Verdana", 12, Font.BOLD, new Color(45, 55, 72));
-            Font valueFont = FontFactory.getFont("Verdana", 12, Font.NORMAL, new Color(55, 65, 81));
+            // Header and section/value fonts (use pure black)
+            Font titleFont = FontFactory.getFont(FontFactory.HELVETICA, 18, Font.BOLD, new Color(0, 0, 0));
+            // Use pure black for section and value text
+            Font sectionFont = FontFactory.getFont("Verdana", 15, Font.BOLD, new Color(0, 0, 0));
+            Font valueFont = FontFactory.getFont("Verdana", 12, Font.NORMAL, new Color(0, 0, 0));
 
             Patient patient = admission.getPatient();
             Image qrCode = PdfQrCodeUtil.createPatientQrCode(patient != null ? patient.getIdentifier() : null);
@@ -134,8 +134,10 @@ public class IndoorAdmissionController {
                 qrCode.scaleAbsolute(90, 90);
             }
 
-            // Header
-            doc.add(new Paragraph("Indoor Admission Discharge Summary", titleFont));
+            // Header: centered and black
+            Paragraph titlePara = new Paragraph("Indoor Admission Discharge Summary", titleFont);
+            titlePara.setAlignment(com.lowagie.text.Element.ALIGN_CENTER);
+            doc.add(titlePara);
             doc.add(Chunk.NEWLINE);
 
             // Patient line: show "Name / Age / Sex" on the left and QR on the right (no boxed info card)
@@ -164,9 +166,24 @@ public class IndoorAdmissionController {
 
                 PdfPCell rightCell = new PdfPCell();
                 rightCell.setBorder(PdfPCell.NO_BORDER);
-                rightCell.setHorizontalAlignment(PdfPCell.ALIGN_RIGHT);
+                // center contents so the Date paragraph is centered above the QR code
+                rightCell.setHorizontalAlignment(PdfPCell.ALIGN_CENTER);
                 rightCell.setVerticalAlignment(PdfPCell.ALIGN_MIDDLE);
                 if (qrCode != null) {
+                    // print today's date centered above the QR code
+                    try {
+                        java.time.format.DateTimeFormatter df = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+                        String today = java.time.LocalDate.now().format(df);
+                        // create a centered paragraph with bold label "Date" and the date value
+                        Paragraph datePara = new Paragraph();
+                        datePara.add(new com.lowagie.text.Chunk("Date ", FontFactory.getFont("Verdana", 12, Font.BOLD, new Color(0,0,0))));
+                        datePara.add(new com.lowagie.text.Chunk(today, valueFont));
+                        datePara.setAlignment(com.lowagie.text.Element.ALIGN_CENTER);
+                        rightCell.addElement(datePara);
+                    } catch (Exception ex) {
+                        // ignore and continue
+                    }
+                    qrCode.setAlignment(Image.ALIGN_CENTER);
                     rightCell.addElement(qrCode);
                 }
 
@@ -177,25 +194,35 @@ public class IndoorAdmissionController {
             }
 
             Map<String, String> admissionDetails = new LinkedHashMap<>();
-            admissionDetails.put("Admission Date", safeNullable(admission.getDateOfAdmission()));
-            admissionDetails.put("Admission Time", safeNullable(admission.getTimeOfAdmission()));
+            // Only include Admission Date (date-only, dd/MM/yyyy) and other location fields.
+            admissionDetails.put("Admission Date", formatDateOnly(admission.getDateOfAdmission()));
             admissionDetails.put("Ward", safeNullable(admission.getWard()));
             admissionDetails.put("Room", safeNullable(admission.getRoomNumber()));
             admissionDetails.put("Bed", safeNullable(admission.getBedNumber()));
-            admissionDetails.put("Admission Type", safeNullable(admission.getAdmissionType()));
             admissionDetails.put("Department", safeNullable(admission.getDepartment()));
             admissionDetails.put("Mode of Arrival", safeNullable(admission.getModeOfArrival()));
-            addInfoCard(doc, "Admission Details", admissionDetails, sectionFont, labelFont, valueFont);
+            // Render admission details as a bulleted list (like "Conditions at Admission")
+            java.util.Set<String> admissionItems = admissionDetails.entrySet().stream()
+                .filter(e -> e.getValue() != null && !e.getValue().trim().isEmpty())
+                .map(e -> e.getKey() + ": " + e.getValue())
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+            addSection(doc, "Admission Details", admissionItems, Function.identity(), sectionFont, valueFont);
 
             Map<String, String> dischargeDetails = new LinkedHashMap<>();
-            dischargeDetails.put("Discharge Date", safeNullable(admission.getDateOfDischarge()));
+            // Use label "Date of Discharge" and date-only formatting
+            dischargeDetails.put("Date of Discharge", formatDateOnly(admission.getDateOfDischarge()));
             dischargeDetails.put("Advance Payment", safeNullable(admission.getAdvancePaymentAmount()));
             dischargeDetails.put("Insurance Policy", safeNullable(admission.getPolicyNumber()));
             dischargeDetails.put("Guardian", safeNullable(admission.getGuardianName()));
             dischargeDetails.put("Guardian Contact", safeNullable(admission.getGuardianContactNumber()));
-            addInfoCard(doc, "Discharge Details", dischargeDetails, sectionFont, labelFont, valueFont);
+            // Render discharge details as a bulleted list (like "Conditions at Admission")
+            java.util.Set<String> dischargeItems = dischargeDetails.entrySet().stream()
+                .filter(e -> e.getValue() != null && !e.getValue().trim().isEmpty())
+                .map(e -> e.getKey() + ": " + e.getValue())
+                .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+            addSection(doc, "Discharge Details", dischargeItems, Function.identity(), sectionFont, valueFont);
 
-            doc.add(new LineSeparator());
+            // removed dividing line per layout request
             doc.add(Chunk.NEWLINE);
 
             addSection(doc, "Insurance Providers", admission.getInsuranceProviders(), InsuranceProvider::getText, sectionFont, valueFont);
@@ -217,6 +244,12 @@ public class IndoorAdmissionController {
             addSection(doc, "Conditions at Discharge", admission.getConditionAtDischarges(), ConditionAtDischarge::getText, sectionFont, valueFont);
             addSection(doc, "Type of Discharge", admission.getTypeOfDischarges(), TypeOfDischarge::getText, sectionFont, valueFont);
             addSection(doc, "Recorded Discharge Dates", admission.getDateOfDischarges(), DateOfDischarge::getText, sectionFont, valueFont);
+
+            // Footer: doctor name on bottom-right in bold
+            Paragraph footer = new Paragraph("Dr Hemant Joshi", FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, Color.BLACK));
+            footer.setAlignment(com.lowagie.text.Element.ALIGN_RIGHT);
+            doc.add(Chunk.NEWLINE);
+            doc.add(footer);
 
             doc.close();
 
@@ -306,6 +339,50 @@ public class IndoorAdmissionController {
         return s;
     }
 
+    /**
+     * Format date-like objects as dd/MM/yyyy. Supports LocalDate, LocalDateTime,
+     * java.util.Date and ISO-like date strings. Returns null for null/empty input
+     * or the original string if parsing fails.
+     */
+    private String formatDateOnly(Object value) {
+        if (value == null) return null;
+        try {
+            java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+            if (value instanceof java.time.LocalDate) {
+                return ((java.time.LocalDate) value).format(fmt);
+            }
+            if (value instanceof java.time.LocalDateTime) {
+                return ((java.time.LocalDateTime) value).toLocalDate().format(fmt);
+            }
+            if (value instanceof java.util.Date) {
+                java.time.Instant inst = ((java.util.Date) value).toInstant();
+                return java.time.ZonedDateTime.ofInstant(inst, java.time.ZoneId.systemDefault()).toLocalDate().format(fmt);
+            }
+            // If it's a numeric timestamp in milliseconds
+            if (value instanceof Number) {
+                long ms = ((Number) value).longValue();
+                java.time.Instant inst = java.time.Instant.ofEpochMilli(ms);
+                return java.time.ZonedDateTime.ofInstant(inst, java.time.ZoneId.systemDefault()).toLocalDate().format(fmt);
+            }
+            // Try parsing common ISO date/time strings
+            String s = value.toString().trim();
+            if (s.isEmpty()) return null;
+            try {
+                java.time.LocalDate ld = java.time.LocalDate.parse(s, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE);
+                return ld.format(fmt);
+            } catch (Exception ignored) {}
+            try {
+                java.time.LocalDateTime ldt = java.time.LocalDateTime.parse(s, java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+                return ldt.toLocalDate().format(fmt);
+            } catch (Exception ignored) {}
+            // Fallback: return original string (could already be dd/MM/yyyy)
+            return s;
+        } catch (Exception ex) {
+            return value.toString();
+        }
+    }
+
     // Utility to capitalize each word in a name, handling hyphens and apostrophes
     // Examples: "anne-marie" -> "Anne-Marie", "o'brien" -> "O'Brien"
     private String capitalizeWords(String str) {
@@ -336,40 +413,11 @@ public class IndoorAdmissionController {
         return sb.toString();
     }
 
-    private void addInfoCard(Document doc, String title, Map<String, String> entries, Font sectionFont, Font labelFont, Font valueFont) throws DocumentException {
-        if (entries == null || entries.isEmpty()) {
-            return;
-        }
-        java.util.List<Map.Entry<String, String>> filtered = entries.entrySet().stream()
-            .filter(e -> e.getValue() != null && !e.getValue().trim().isEmpty())
-            .collect(Collectors.toList());
-        if (filtered.isEmpty()) {
-            return;
-        }
+    // addInfoCard removed; replaced by addSection or inlined list rendering
 
-        doc.add(new Paragraph(title, sectionFont));
-        PdfPTable table = new PdfPTable(new float[]{1.2f, 2f});
-        table.setWidthPercentage(100);
-        table.setSpacingBefore(8f);
-        table.setSpacingAfter(14f);
-
-        Color borderColor = new Color(214, 220, 229);
-        Color headerBg = new Color(245, 247, 252);
-
-        for (Map.Entry<String, String> entry : filtered) {
-            PdfPCell labelCell = new PdfPCell(new Phrase(entry.getKey(), labelFont));
-            labelCell.setBackgroundColor(headerBg);
-            labelCell.setBorderColor(borderColor);
-            labelCell.setPadding(8f);
-
-            PdfPCell valueCell = new PdfPCell(new Phrase(entry.getValue(), valueFont));
-            valueCell.setBorderColor(borderColor);
-            valueCell.setPadding(8f);
-
-            table.addCell(labelCell);
-            table.addCell(valueCell);
-        }
-
-        doc.add(table);
-    }
+    /**
+     * Render simple label/value rows (no boxes, no section header). Labels on left,
+     * values on right. Values are right-aligned.
+     */
+    // addKeyValueTable removed; not used after switching to addSection style
 }
