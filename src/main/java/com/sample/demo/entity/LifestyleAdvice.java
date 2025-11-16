@@ -17,6 +17,7 @@ public class LifestyleAdvice {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(columnDefinition = "MEDIUMTEXT")
     private String text;
 
     @Column(length = 2048)
