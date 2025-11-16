@@ -1,0 +1,38 @@
+package com.sample.demo.entity;
+
+import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+import com.fasterxml.jackson.annotation.JsonBackReference;
+import lombok.*;
+
+@Entity
+@Table(name = "surgicalhistoryevents")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class SurgicalHistoryEvent {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String text;
+
+    @Column(length = 2048)
+    private String details;
+    
+    @Builder.Default
+    @Column(name = "isDeleted")
+    private boolean isDeleted = false;
+
+    @Builder.Default
+    private boolean deleted = false;
+    
+    public boolean getIsDeleted() { return this.isDeleted; }
+    public void setIsDeleted(boolean isDeleted) { this.isDeleted = isDeleted; }
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+}
